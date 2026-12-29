@@ -2,13 +2,20 @@ import express from "express";
 import dotenv from "dotenv";
 import matchRoutes from "./routes/matches.routes.js";
 import { Router } from "express";
+import { createServer } from "http";
+import { attachWebSocketServer } from "./ws/wsServer.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
-
+const HOST = process.env.HOST || "localhost";
+const server = createServer(app);
 app.use(express.json());
+
+// Attach WebSocket server
+const { broadcastMatchCreated } = attachWebSocketServer(server);
+app.locals.broadcastMatchCreated = broadcastMatchCreated;
 
 // Group all API routes together
 const apiRouter = Router();
@@ -33,6 +40,11 @@ app.get("/health", (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  const baseURL =
+    HOST === "0.0.0.0" ? `http://localhost:${PORT}` : `http://${HOST}:${PORT}`;
+  console.log(`Server is running at ${baseURL}`);
+  console.log(
+    `WebSocket server is running at ${baseURL.replace("http", "ws")}`,
+  );
 });

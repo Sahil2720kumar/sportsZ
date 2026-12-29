@@ -1,13 +1,13 @@
-import { desc, eq } from 'drizzle-orm';
-import { db } from '../db/index.js';
-import { matches } from '../db/schema.js';
+import { desc, eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { matches } from "../db/schema.js";
 import {
   MATCH_STATUS,
   createMatchSchema,
   listMatchesQuerySchema,
   matchIdParamSchema,
   updateScoreSchema,
-} from '../validation/matches.js';
+} from "../validation/matches.js";
 
 const DEFAULT_LIMIT = 50;
 
@@ -15,7 +15,7 @@ function parseInput(schema, input, res) {
   const result = schema.safeParse(input);
   if (!result.success) {
     res.status(400).json({
-      error: 'Validation failed',
+      error: "Validation failed",
       details: result.error.issues,
     });
     return null;
@@ -45,8 +45,8 @@ export async function getMatches(req, res) {
 
     return res.status(200).json({ data: rows });
   } catch (error) {
-    console.error('Failed to list matches:', error);
-    return res.status(500).json({ error: 'Failed to list matches' });
+    console.error("Failed to list matches:", error);
+    return res.status(500).json({ error: "Failed to list matches" });
   }
 }
 
@@ -62,13 +62,13 @@ export async function getMatchById(req, res) {
       .limit(1);
 
     if (!match) {
-      return res.status(404).json({ error: 'Match not found' });
+      return res.status(404).json({ error: "Match not found" });
     }
 
     return res.status(200).json({ data: match });
   } catch (error) {
-    console.error('Failed to fetch match:', error);
-    return res.status(500).json({ error: 'Failed to fetch match' });
+    console.error("Failed to fetch match:", error);
+    return res.status(500).json({ error: "Failed to fetch match" });
   }
 }
 
@@ -94,10 +94,15 @@ export async function createMatch(req, res) {
       })
       .returning();
 
+    if (created) {
+      // broadcast match created
+      await req.app.locals.broadcastMatchCreated(created);
+    }
+
     return res.status(201).json({ data: created });
   } catch (error) {
-    console.error('Failed to create match:', error);
-    return res.status(500).json({ error: 'Failed to create match' });
+    console.error("Failed to create match:", error);
+    return res.status(500).json({ error: "Failed to create match" });
   }
 }
 
@@ -119,13 +124,13 @@ export async function updateMatchScore(req, res) {
       .returning();
 
     if (!updated) {
-      return res.status(404).json({ error: 'Match not found' });
+      return res.status(404).json({ error: "Match not found" });
     }
 
     return res.status(200).json({ data: updated });
   } catch (error) {
-    console.error('Failed to update match score:', error);
-    return res.status(500).json({ error: 'Failed to update match score' });
+    console.error("Failed to update match score:", error);
+    return res.status(500).json({ error: "Failed to update match score" });
   }
 }
 
@@ -140,12 +145,12 @@ export async function deleteMatch(req, res) {
       .returning();
 
     if (!deleted) {
-      return res.status(404).json({ error: 'Match not found' });
+      return res.status(404).json({ error: "Match not found" });
     }
 
     return res.status(200).json({ data: deleted });
   } catch (error) {
-    console.error('Failed to delete match:', error);
-    return res.status(500).json({ error: 'Failed to delete match' });
+    console.error("Failed to delete match:", error);
+    return res.status(500).json({ error: "Failed to delete match" });
   }
 }
