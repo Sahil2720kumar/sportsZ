@@ -1,4 +1,4 @@
-import { WebSocket } from "node:http";
+import { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
 
 function sendJsonMessage(ws, payload) {

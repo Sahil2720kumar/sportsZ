@@ -9,7 +9,7 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
-const HOST = process.env.HOST || "localhost";
+const HOST = process.env.HOST;
 const server = createServer(app);
 app.use(express.json());
 
@@ -45,6 +45,6 @@ server.listen(PORT, HOST, () => {
     HOST === "0.0.0.0" ? `http://localhost:${PORT}` : `http://${HOST}:${PORT}`;
   console.log(`Server is running at ${baseURL}`);
   console.log(
-    `WebSocket server is running at ${baseURL.replace("http", "ws")}`,
+    `WebSocket server is running at ${baseURL.replace("http", "ws")}/ws`,
   );
 });
