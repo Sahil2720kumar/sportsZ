@@ -9,7 +9,7 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
-const HOST = process.env.HOST;
+const HOST = process.env.HOST?.trim() || undefined;
 const server = createServer(app);
 app.use(express.json());
 
@@ -40,11 +40,19 @@ app.get("/health", (req, res) => {
   });
 });
 
-server.listen(PORT, HOST, () => {
+const onListening = () => {
   const baseURL =
-    HOST === "0.0.0.0" ? `http://localhost:${PORT}` : `http://${HOST}:${PORT}`;
+    !HOST || HOST === "0.0.0.0"
+      ? `http://localhost:${PORT}`
+      : `http://${HOST}:${PORT}`;
   console.log(`Server is running at ${baseURL}`);
   console.log(
     `WebSocket server is running at ${baseURL.replace("http", "ws")}/ws`,
   );
-});
+};
+
+if (HOST) {
+  server.listen(PORT, HOST, onListening);
+} else {
+  server.listen(PORT, onListening);
+}
