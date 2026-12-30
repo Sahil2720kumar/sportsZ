@@ -1,4 +1,5 @@
 import { WebSocket, WebSocketServer } from "ws";
+import { wsArcjet } from "../config/arcjet.config.js";
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
@@ -22,7 +23,25 @@ export function attachWebSocketServer(server) {
     maxPayload: 1024 * 1024,
   });
 
-  wss.on("connection", (ws) => {
+  wss.on("connection", async (ws, req) => {
+    if (wsArcjet) {
+      try {
+        const decision = await wsArcjet.protect(req);
+        if (decision.isDenied()) {
+          const code = decision.reason.isRateLimit() ? 1013 : 1008;
+          const reason = decision.reason.isRateLimit()
+            ? "RateLimit Exceeded"
+            : "Access Denied";
+          ws.close(code, reason);
+          return;
+        }
+      } catch (error) {
+        console.error("ws connection blocked");
+        ws.close(1008, "Access Denied");
+        return;
+      }
+    }
+
     ws.isAlive = true;
     ws.on("pong", () => {
       ws.isAlive = true;

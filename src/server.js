@@ -4,6 +4,7 @@ import matchRoutes from "./routes/matches.routes.js";
 import { Router } from "express";
 import { createServer } from "http";
 import { attachWebSocketServer } from "./ws/wsServer.js";
+import { securityMiddleware } from "./middlewares/security.middleware.js";
 
 dotenv.config();
 
@@ -12,6 +13,7 @@ const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST?.trim() || undefined;
 const server = createServer(app);
 app.use(express.json());
+app.use(securityMiddleware);
 
 // Attach WebSocket server
 const { broadcastMatchCreated } = attachWebSocketServer(server);
