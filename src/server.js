@@ -11,6 +11,18 @@ const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST?.trim() || undefined;
 const server = createServer(app);
 app.use(express.json());
+
+app.get("/health", (req, res) => {
+  res.json({
+    status: "OK",
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    pid: process.pid,
+    nodeVersion: process.version,
+    environment: process.env.NODE_ENV,
+  });
+});
+
 app.use(securityMiddleware);
 
 // Attach WebSocket server
@@ -24,20 +36,9 @@ apiRouter.use("/matches", matchRoutes);
 
 app.use("/api", apiRouter);
 
-// Keep root and health checks outside /api
+// Keep root check outside /api
 app.get("/", (req, res) => {
   res.json({ message: "Express server is running" });
-});
-
-app.get("/health", (req, res) => {
-  res.json({
-    status: "OK",
-    uptime: process.uptime(),
-    memory: process.memoryUsage(),
-    pid: process.pid,
-    nodeVersion: process.version,
-    environment: process.env.NODE_ENV,
-  });
 });
 
 const onListening = () => {
