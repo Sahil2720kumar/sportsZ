@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    // 1. Modern JavaScript & Module System
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+
+    // 2. Strict Bug & Type Catching (Catches undeclared variables like 'req')
+    "checkJs": true,
+    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "forceConsistentCasingInFileNames": true,
+
+
+  },
+  // 3. Which folders to scan vs. ignore
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "build", "coverage", ".git"]
+}

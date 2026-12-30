@@ -1,17 +1,29 @@
 import express from "express";
-import dotenv from "dotenv";
+import "dotenv/config";
 import matchRoutes from "./routes/matches.routes.js";
 import { Router } from "express";
 import { createServer } from "http";
 import { attachWebSocketServer } from "./ws/wsServer.js";
-
-dotenv.config();
+import { securityMiddleware } from "./middlewares/security.middleware.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST?.trim() || undefined;
 const server = createServer(app);
 app.use(express.json());
+
+app.get("/health", (req, res) => {
+  res.json({
+    status: "OK",
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    pid: process.pid,
+    nodeVersion: process.version,
+    environment: process.env.NODE_ENV,
+  });
+});
+
+app.use(securityMiddleware);
 
 // Attach WebSocket server
 const { broadcastMatchCreated } = attachWebSocketServer(server);
@@ -24,20 +36,9 @@ apiRouter.use("/matches", matchRoutes);
 
 app.use("/api", apiRouter);
 
-// Keep root and health checks outside /api
+// Keep root check outside /api
 app.get("/", (req, res) => {
   res.json({ message: "Express server is running" });
-});
-
-app.get("/health", (req, res) => {
-  res.json({
-    status: "OK",
-    uptime: process.uptime(),
-    memory: process.memoryUsage(),
-    pid: process.pid,
-    nodeVersion: process.version,
-    environment: process.env.NODE_ENV,
-  });
 });
 
 const onListening = () => {
