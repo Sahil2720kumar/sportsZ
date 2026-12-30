@@ -16,7 +16,10 @@ function broadcastMessage(wss, payload) {
   });
 }
 
-export function attachWebSocketServer(server) {
+export function attachWebSocketServer(
+  server,
+  { arcjetClient = wsArcjet } = {},
+) {
   const wss = new WebSocketServer({
     server,
     path: "/ws",
@@ -24,15 +27,24 @@ export function attachWebSocketServer(server) {
   });
 
   wss.on("connection", async (ws, req) => {
-    if (wsArcjet) {
+    ws.on("error", (e) => {
+      console.error(`ws error on client side ${e}`);
+    });
+
+    if (arcjetClient) {
       try {
-        const decision = await wsArcjet.protect(req);
+        const decision = await arcjetClient.protect(req);
         if (decision.isDenied()) {
           const code = decision.reason.isRateLimit() ? 1013 : 1008;
           const reason = decision.reason.isRateLimit()
             ? "RateLimit Exceeded"
             : "Access Denied";
           ws.close(code, reason);
+          return;
+        }
+        if (decision.isErrored()) {
+          console.error("ws connection blocked:", decision.reason?.message);
+          ws.close(1008, "Access Denied");
           return;
         }
       } catch (error) {
@@ -48,10 +60,6 @@ export function attachWebSocketServer(server) {
     });
 
     sendJsonMessage(ws, { type: "Welcome" });
-
-    ws.on("error", (e) => {
-      console.error(`ws error on client side ${e}`);
-    });
   });
 
   const heartbeatInterval = setInterval(() => {

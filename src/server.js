@@ -1,12 +1,10 @@
 import express from "express";
-import dotenv from "dotenv";
+import "dotenv/config";
 import matchRoutes from "./routes/matches.routes.js";
 import { Router } from "express";
 import { createServer } from "http";
 import { attachWebSocketServer } from "./ws/wsServer.js";
 import { securityMiddleware } from "./middlewares/security.middleware.js";
-
-dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
