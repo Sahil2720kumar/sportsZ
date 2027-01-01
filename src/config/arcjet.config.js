@@ -7,7 +7,7 @@ import arcjet, {
 
 // const arcjetMode =
 //   process.env.ARCJET_ENV === "development" ? "DRY_RUN" : "LIVE";
-const arcjetMode = "LIVE";
+const arcjetMode = "DRY_RUN";
 const arcjetKey = process.env.ARCJET_KEY;
 
 if (!arcjetKey) {

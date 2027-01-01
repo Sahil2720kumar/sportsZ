@@ -8,6 +8,7 @@ import {
   matchIdParamSchema,
   updateScoreSchema,
 } from "../validation/matches.js";
+import { formatZodErrors } from "../utils/formatZodErrors.js";
 
 const DEFAULT_LIMIT = 50;
 
@@ -16,7 +17,7 @@ function parseInput(schema, input, res) {
   if (!result.success) {
     res.status(400).json({
       error: "Validation failed",
-      details: result.error.issues,
+      details: formatZodErrors(result.error),
     });
     return null;
   }
