@@ -13,7 +13,7 @@ import { formatZodErrors } from "../utils/formatZodErrors.js";
 const DEFAULT_LIMIT = 50;
 
 function parseInput(schema, input, res) {
-  const result = schema.safeParse(input);
+  const result = schema.safeParse(input, { reportInput: true });
   if (!result.success) {
     res.status(400).json({
       error: "Validation failed",
