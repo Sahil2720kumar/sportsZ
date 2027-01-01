@@ -4,15 +4,28 @@ import { wsArcjet } from "../config/arcjet.config.js";
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const WS_PATH = "/ws";
 const UPGRADE_HANDLED = Symbol("wsUpgradeHandled");
+const MAX_SUBSCRIPTIONS_PER_SOCKET = 50;
 
 const matchSubcriptions = new Map();
 
-function subscribe(socket, matchId) {
+function subscribe(
+  socket,
+  matchId,
+  maxSubscriptions = MAX_SUBSCRIPTIONS_PER_SOCKET,
+) {
+  if (
+    !socket.subscriptions.has(matchId) &&
+    socket.subscriptions.size >= maxSubscriptions
+  ) {
+    return false;
+  }
+
   if (!matchSubcriptions.has(matchId)) {
     matchSubcriptions.set(matchId, new Set());
   }
   matchSubcriptions.get(matchId).add(socket);
   socket.subscriptions.add(matchId);
+  return true;
 }
 
 function unsubscribe(socket, matchId) {
@@ -51,8 +64,24 @@ function handleMessage(socket, data) {
     return;
   }
 
+  if (
+    typeof message !== "object" ||
+    message === null ||
+    Array.isArray(message)
+  ) {
+    sendJsonMessage(socket, { type: "error", data: "Invalid Payload" });
+    return;
+  }
+
   if (message.type === "subscribe" && Number.isInteger(message.matchId)) {
-    subscribe(socket, message.matchId);
+    if (!subscribe(socket, message.matchId)) {
+      sendJsonMessage(socket, {
+        type: "error",
+        data: "Subscription limit exceeded",
+      });
+      return;
+    }
+
     sendJsonMessage(socket, {
       type: "subscribed",
       data: { matchId: message.matchId },
