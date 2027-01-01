@@ -4,13 +4,107 @@ import { wsArcjet } from "../config/arcjet.config.js";
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const WS_PATH = "/ws";
 const UPGRADE_HANDLED = Symbol("wsUpgradeHandled");
+const MAX_SUBSCRIPTIONS_PER_SOCKET = 50;
+
+const matchSubcriptions = new Map();
+
+function subscribe(
+  socket,
+  matchId,
+  maxSubscriptions = MAX_SUBSCRIPTIONS_PER_SOCKET,
+) {
+  if (
+    !socket.subscriptions.has(matchId) &&
+    socket.subscriptions.size >= maxSubscriptions
+  ) {
+    return false;
+  }
+
+  if (!matchSubcriptions.has(matchId)) {
+    matchSubcriptions.set(matchId, new Set());
+  }
+  matchSubcriptions.get(matchId).add(socket);
+  socket.subscriptions.add(matchId);
+  return true;
+}
+
+function unsubscribe(socket, matchId) {
+  if (!matchSubcriptions.has(matchId)) {
+    return;
+  }
+  matchSubcriptions.get(matchId).delete(socket);
+  socket.subscriptions.delete(matchId);
+
+  if (matchSubcriptions.get(matchId).size === 0) {
+    matchSubcriptions.delete(matchId);
+  }
+}
+
+function cleanupSubscriptions(socket) {
+  for (const matchId of socket.subscriptions) {
+    unsubscribe(socket, matchId);
+  }
+}
+
+function broadcastCommentaryToMatch(matchId, commentary) {
+  if (!matchSubcriptions.has(matchId)) {
+    return;
+  }
+  matchSubcriptions.get(matchId).forEach((socket) => {
+    sendJsonMessage(socket, commentary);
+  });
+}
+
+function handleMessage(socket, data) {
+  let message;
+  try {
+    message = JSON.parse(data.toString());
+  } catch (error) {
+    sendJsonMessage(socket, { type: "error", data: "Invalid Payload" });
+    return;
+  }
+
+  if (
+    typeof message !== "object" ||
+    message === null ||
+    Array.isArray(message)
+  ) {
+    sendJsonMessage(socket, { type: "error", data: "Invalid Payload" });
+    return;
+  }
+
+  if (message.type === "subscribe" && Number.isInteger(message.matchId)) {
+    if (!subscribe(socket, message.matchId)) {
+      sendJsonMessage(socket, {
+        type: "error",
+        data: "Subscription limit exceeded",
+      });
+      return;
+    }
+
+    sendJsonMessage(socket, {
+      type: "subscribed",
+      data: { matchId: message.matchId },
+    });
+    return;
+  }
+
+  if (message.type === "unsubscribe" && Number.isInteger(message.matchId)) {
+    unsubscribe(socket, message.matchId);
+    sendJsonMessage(socket, {
+      type: "unsubscribed",
+      data: { matchId: message.matchId },
+    });
+    return;
+  }
+}
 
 function sendJsonMessage(ws, payload) {
   if (ws.readyState !== WebSocket.OPEN) return;
   ws.send(JSON.stringify(payload));
 }
 
-function broadcastMessage(wss, payload) {
+function broadcastMatchToAll(wss, payload) {
   wss.clients.forEach((client) => {
     sendJsonMessage(client, payload);
   });
@@ -155,10 +249,23 @@ export function attachWebSocketServer(
   // Handle new WebSocket connections
   wss.on("connection", (ws) => {
     ws.isAlive = true;
+    ws.subscriptions = new Set();
 
     // Client responded to ping
     ws.on("pong", () => {
       ws.isAlive = true;
+    });
+
+    ws.on("message", (data) => {
+      handleMessage(ws, data);
+    });
+
+    ws.on("error", () => {
+      ws.terminate();
+    });
+
+    ws.on("close", () => {
+      cleanupSubscriptions(ws);
     });
 
     // Welcome message
@@ -191,13 +298,21 @@ export function attachWebSocketServer(
 
   // Broadcast match creation to all connected clients
   function broadcastMatchCreated(match) {
-    broadcastMessage(wss, {
+    broadcastMatchToAll(wss, {
       type: "match_created",
-      match,
+      data: match,
+    });
+  }
+
+  function broadcastCommentaryCreated(matchId, comment) {
+    broadcastCommentaryToMatch(matchId, {
+      type: `commentary_created_matchId_${matchId}`,
+      data: comment,
     });
   }
 
   return {
     broadcastMatchCreated,
+    broadcastCommentaryCreated,
   };
 }

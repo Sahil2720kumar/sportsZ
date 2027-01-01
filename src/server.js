@@ -26,8 +26,10 @@ app.get("/health", (req, res) => {
 app.use(securityMiddleware);
 
 // Attach WebSocket server
-const { broadcastMatchCreated } = attachWebSocketServer(server);
+const { broadcastMatchCreated, broadcastCommentaryCreated } =
+  attachWebSocketServer(server);
 app.locals.broadcastMatchCreated = broadcastMatchCreated;
+app.locals.broadcastCommentaryCreated = broadcastCommentaryCreated;
 
 // Group all API routes together
 const apiRouter = Router();
