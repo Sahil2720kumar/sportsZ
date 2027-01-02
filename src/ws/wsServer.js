@@ -46,12 +46,12 @@ function cleanupSubscriptions(socket) {
   }
 }
 
-function broadcastCommentaryToMatch(matchId, commentary) {
+function broadcastToMatch(matchId, payload) {
   if (!matchSubcriptions.has(matchId)) {
     return;
   }
   matchSubcriptions.get(matchId).forEach((socket) => {
-    sendJsonMessage(socket, commentary);
+    sendJsonMessage(socket, payload);
   });
 }
 
@@ -305,14 +305,22 @@ export function attachWebSocketServer(
   }
 
   function broadcastCommentaryCreated(matchId, comment) {
-    broadcastCommentaryToMatch(matchId, {
+    broadcastToMatch(matchId, {
       type: `commentary_created_matchId_${matchId}`,
       data: comment,
+    });
+  }
+
+  function broadcastScoreUpdated(matchId, match) {
+    broadcastToMatch(matchId, {
+      type: "score_updated",
+      data: match,
     });
   }
 
   return {
     broadcastMatchCreated,
     broadcastCommentaryCreated,
+    broadcastScoreUpdated,
   };
 }
