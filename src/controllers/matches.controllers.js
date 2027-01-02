@@ -9,6 +9,7 @@ import {
   updateScoreSchema,
 } from "../validation/matches.js";
 import { formatZodErrors } from "../utils/formatZodErrors.js";
+import { getMatchStatus, syncMatchStatus } from "../utils/matchStatus.js";
 
 const DEFAULT_LIMIT = 50;
 
@@ -22,13 +23,6 @@ function parseInput(schema, input, res) {
     return null;
   }
   return result.data;
-}
-
-function getInitialMatchStatus(startTime, endTime) {
-  const now = Date.now();
-  if (now >= endTime.getTime()) return MATCH_STATUS.FINISHED;
-  if (now >= startTime.getTime()) return MATCH_STATUS.LIVE;
-  return MATCH_STATUS.SCHEDULED;
 }
 
 export async function getMatches(req, res) {
@@ -91,7 +85,7 @@ export async function createMatch(req, res) {
         endTime,
         homeScore: body.homeScore ?? 0,
         awayScore: body.awayScore ?? 0,
-        status: getInitialMatchStatus(startTime, endTime),
+        status: getMatchStatus(startTime, endTime) ?? MATCH_STATUS.SCHEDULED,
       })
       .returning();
 
@@ -107,6 +101,35 @@ export async function createMatch(req, res) {
   }
 }
 
+export async function getMatchScore(req, res) {
+  const params = parseInput(matchIdParamSchema, req.params, res);
+  if (!params) return;
+
+  try {
+    const [score] = await db
+      .select({
+        id: matches.id,
+        homeTeam: matches.homeTeam,
+        awayTeam: matches.awayTeam,
+        homeScore: matches.homeScore,
+        awayScore: matches.awayScore,
+        status: matches.status,
+      })
+      .from(matches)
+      .where(eq(matches.id, params.id))
+      .limit(1);
+
+    if (!score) {
+      return res.status(404).json({ error: "Match not found" });
+    }
+
+    return res.status(200).json({ data: score });
+  } catch (error) {
+    console.error("Failed to fetch match score:", error);
+    return res.status(500).json({ error: "Failed to fetch match score" });
+  }
+}
+
 export async function updateMatchScore(req, res) {
   const params = parseInput(matchIdParamSchema, req.params, res);
   if (!params) return;
@@ -115,21 +138,49 @@ export async function updateMatchScore(req, res) {
   if (!body) return;
 
   try {
-    const [updated] = await db
-      .update(matches)
-      .set({
-        homeScore: body.homeScore,
-        awayScore: body.awayScore,
-      })
-      .where(eq(matches.id, params.id))
-      .returning();
+    const updated = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(matches)
+        .where(eq(matches.id, params.id))
+        .limit(1);
 
-    if (!updated) {
-      return res.status(404).json({ error: "Match not found" });
-    }
+      if (!existing) {
+        const error = new Error("Match not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      // Synchronize match status inside the transaction
+      await syncMatchStatus(existing, async (nextStatus) => {
+        return await tx
+          .update(matches)
+          .set({ status: nextStatus })
+          .where(eq(matches.id, existing.id));
+      });
+
+      // Update match score inside the same transaction
+      const [updated] = await tx
+        .update(matches)
+        .set({
+          homeScore: body.homeScore,
+          awayScore: body.awayScore,
+        })
+        .where(eq(matches.id, params.id))
+        .returning();
+
+      return updated;
+    });
+
+    // Broadcast only after successful transaction commit
+    await req.app?.locals?.broadcastScoreUpdated?.(updated.id, updated);
 
     return res.status(200).json({ data: updated });
   } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({ error: error.message });
+    }
+
     console.error("Failed to update match score:", error);
     return res.status(500).json({ error: "Failed to update match score" });
   }
